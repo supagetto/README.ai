@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+
+readonly MARKER_PATH="${HOME}/.workbench/.handoffs-to-send/${CLAUDE_PID}"
+readonly MAX_AGE_SECONDS=300
+
+find_nvim_channel() {
+  local -r TERMINALS="$(nvim --server "${NVIM}" --remote-expr 'join(map(filter(nvim_list_bufs(), {_,b -> getbufvar(b, "&buftype") ==# "terminal"}), {_,b -> getbufvar(b, "&channel") . ":" . getbufvar(b, "terminal_job_pid")}), " ")')"
+
+  local process_id="${CLAUDE_PID}"
+  while [[ -n "${process_id}" && "${process_id}" -gt 1 ]]; do
+    local terminal
+    for terminal in ${TERMINALS}; do
+      if [[ "${terminal#*:}" == "${process_id}" ]]; then
+        echo "${terminal%%:*}"
+        return
+      fi
+    done
+
+    process_id="$(ps -o ppid= -p "${process_id}" | tr -d ' ')"
+  done
+}
+
+send_text() {
+  local -r TEXT="$1"
+
+  if [[ -n "${NVIM}" ]]; then
+    local -r QUOTED_TEXT="'${TEXT//\'/\'\'}'"
+    nvim --server "${NVIM}" --remote-expr "chansend(${CHANNEL}, ${QUOTED_TEXT})" >/dev/null
+  else
+    tmux send-keys -t "${TMUX_PANE}" -l "${TEXT}"
+  fi
+}
+
+send_enter() {
+  if [[ -n "${NVIM}" ]]; then
+    nvim --server "${NVIM}" --remote-expr "chansend(${CHANNEL}, \"\\r\")" >/dev/null
+  else
+    tmux send-keys -t "${TMUX_PANE}" Enter
+  fi
+}
+
+send_handoff() {
+  local -r HANDOFF_PATH="$1"
+
+  sleep 1
+
+  if [[ -n "${NVIM}" ]]; then
+    CHANNEL="$(find_nvim_channel)"
+  elif [[ -z "${TMUX_PANE}" ]]; then
+    exit 0
+  fi
+
+  send_text "/clear"
+  sleep 0.5
+  send_enter
+  sleep 2
+  send_text "Read ${HANDOFF_PATH} and continue the work from it."
+  sleep 0.5
+  send_enter
+}
+
+main() {
+  if [[ "$1" == "--send" ]]; then
+    send_handoff "$2"
+    exit 0
+  fi
+
+  if [[ -z "${CLAUDE_PID}" || ! -f "${MARKER_PATH}" ]]; then
+    exit 0
+  fi
+
+  local -r HANDOFF_PATH="$(<"${MARKER_PATH}")"
+  local -r AGE_SECONDS="$(($(date +%s) - $(stat -c %Y "${MARKER_PATH}")))"
+  rm -f "${MARKER_PATH}"
+
+  if ((AGE_SECONDS > MAX_AGE_SECONDS)) || [[ ! -f "${HANDOFF_PATH}" ]]; then
+    exit 0
+  fi
+
+  setsid "${BASH_SOURCE[0]}" --send "${HANDOFF_PATH}" </dev/null >/dev/null 2>&1 &
+  exit 0
+}
+
+main "$@"

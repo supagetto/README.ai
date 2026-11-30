@@ -6,6 +6,7 @@
 
 readonly REPOSITORY_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly HOOK_NAMES=(
+  "handoff-sender"
   "notion-guard"
   "skill-guard"
   "slack-guard"
@@ -41,6 +42,10 @@ confirm_replacement() {
   [[ "${confirmation}" == [yY] ]]
 }
 
+should_install_handing_off_to_fresh_sessions() {
+  command -v tmux >/dev/null || command -v nvim >/dev/null
+}
+
 copy_skills() {
   local -r TARGET_PATH="$1"
 
@@ -49,6 +54,10 @@ copy_skills() {
   local skill_path
   for skill_path in "${REPOSITORY_PATH}"/skills/*/; do
     local skill_name="$(basename "${skill_path}")"
+
+    if [[ "${skill_name}" == "handing-off-to-fresh-sessions" ]] && ! should_install_handing_off_to_fresh_sessions; then
+      continue
+    fi
 
     rm -rf "${TARGET_PATH}/skills/${skill_name}"
     cp -r "${skill_path}" "${TARGET_PATH}/skills/${skill_name}"
@@ -110,6 +119,10 @@ copy_hooks() {
 
   local hook_name
   for hook_name in "${HOOK_NAMES[@]}"; do
+    if [[ "${hook_name}" == "handoff-sender" ]] && ! should_install_handing_off_to_fresh_sessions; then
+      continue
+    fi
+
     cp -f "${REPOSITORY_PATH}/hooks/${hook_name}" "${TARGET_PATH}/hooks/${hook_name}"
   done
 
@@ -163,7 +176,12 @@ register_hooks() {
     echo "{}" >"${SETTINGS_PATH}"
   fi
 
-  local -r UPDATED_SETTINGS="$(jq --arg prefix "${HOOK_COMMAND_PREFIX}" '
+  local should_register_handoff=false
+  if should_install_handing_off_to_fresh_sessions; then
+    should_register_handoff=true
+  fi
+
+  local -r UPDATED_SETTINGS="$(jq --arg prefix "${HOOK_COMMAND_PREFIX}" --argjson shouldRegisterHandoff "${should_register_handoff}" '
     def set_hook(event; matcher; command):
       .hooks[event] = (
         ((.hooks[event] // []) | map(select(any(.hooks[]?; .command == command) | not)))
@@ -174,6 +192,7 @@ register_hooks() {
     set_hook("PreToolUse"; "Skill"; "\($prefix)/skill-guard")
     | set_hook("PreToolUse"; "mcp__notion__.*"; "\($prefix)/notion-guard")
     | set_hook("PreToolUse"; "mcp__slack__.*"; "\($prefix)/slack-guard")
+    | if $shouldRegisterHandoff then set_hook("Stop"; ""; "\($prefix)/handoff-sender") else . end
   ' "${SETTINGS_PATH}")"
 
   if [[ -z "${UPDATED_SETTINGS}" ]]; then
@@ -238,6 +257,10 @@ confirm_and_install() {
   fi
 
   print "✅ Agents, rules, skills and hooks installed to \`${TARGET_PATH}\`."
+
+  if ! should_install_handing_off_to_fresh_sessions; then
+    print "⏭️  Skipped the \`handing-off-to-fresh-sessions\` skill and \`handoff-sender\` hook: tmux or Neovim not found."
+  fi
 }
 
 install_personal() {

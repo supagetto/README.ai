@@ -24,6 +24,8 @@ The workbench is a local directory at `~/.workbench/` that stores specs, tasks, 
   reflections/
     <timestamp>.md
   reflections-log.md
+  .handoffs-to-send/
+    <claude-pid>
 ```
 
 ## Common Fields
