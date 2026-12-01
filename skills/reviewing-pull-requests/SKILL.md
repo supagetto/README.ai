@@ -44,6 +44,8 @@ Done when the description, commits, and the diff of every file that is not gener
 
 Follow every link in the description: tickets, issues, specs, implementation plans. Where the repo's AGENTS.md or CLAUDE.md says specs or tickets live, look there too. Also check the workbench for a spec matching the repo and branch (see the using-workbench skill).
 
+Read each spec, implementation plan, and ticket to the end, including the ticket's comments. Do not stop at its summary, its first section, or the first page of output. If a tool cuts a long document short, read the rest in parts.
+
 Rank what you find. When two disagree, the higher one wins, and the disagreement is a finding:
 
 1. A checked spec or implementation plan: the agreed design.
@@ -54,7 +56,7 @@ If a link needs a login or does not open, do not guess what it says. List those 
 
 If you find no checked spec or plan, ask the user in chat whether one exists, together with the links you could not open. Wait for the answer. It decides what the spec check in step 4 compares against.
 
-Done when every link is followed and you know whether a checked plan exists.
+Done when every link is followed, every spec, plan, and ticket is read to the end, and you know whether a checked plan exists.
 
 ### 3. Read the existing review
 
@@ -159,7 +161,12 @@ Write the review to a JSON file and post it in one call:
   "event": "REQUEST_CHANGES",
   "body": "<main comment>",
   "comments": [
-    { "path": "orders/sync.ts", "line": 58, "side": "RIGHT", "body": "<comment>" }
+    {
+      "path": "orders/sync.ts",
+      "line": 58,
+      "side": "RIGHT",
+      "body": "<comment>"
+    }
   ]
 }
 ```
