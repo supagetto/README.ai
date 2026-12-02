@@ -135,6 +135,12 @@ Write a comment for each finding at its line in the diff. A finding with no line
 - A finding below confidence 7 says so plainly and ends with a question, e.g. "I'm not sure about this one. … Does the queue drop duplicates somewhere I missed?"
 - Never show the confidence number or a level label.
 - One or two short paragraphs. Say what fails, when, and why. Name a fix only when it is not obvious. A design check comment always names its fix.
+- When a comment walks through a scenario, write it as a numbered list, one action or result per step, not as a paragraph. For example:
+
+   1. Open the settings form and change the email.
+   2. Close the form without saving, then reopen it. It still shows the new email.
+   3. Change the name and click Save. The unsaved email is saved too.
+
 - No praise, no thanks, no "LGTM".
 
 Write the main comment. With Blocking findings, open with "Requesting changes for …" and list each one in a line, with its `file:line` when it has one. Then one line on the rest, e.g. "The other comments are worth fixing but won't break anything." Without Blocking findings, give the count of comments and the most important one. With no findings, say the change matches the spec and you found no problems. Put bugs found outside the diff last, after the findings for this pull request, e.g. "Not part of this change: the same retry bug is in `payments/sync.ts:40`. It's a one-line fix. Include it here, or leave it for a follow-up?"
