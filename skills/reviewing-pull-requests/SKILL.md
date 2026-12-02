@@ -64,10 +64,10 @@ Read every review, review thread, bot comment, and conversation comment:
 
 ```sh
 gh pr view <number> --json reviews,comments
-gh api graphql -f query='query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(first:100){nodes{isResolved isOutdated path line comments(first:50){nodes{author{login} body}}}}}}}' -F owner=<owner> -F repo=<repo> -F number=<number>
+gh api graphql -f query='query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(first:100){nodes{isResolved isOutdated path line comments(first:50){nodes{databaseId author{login} body}}}}}}}' -F owner=<owner> -F repo=<repo> -F number=<number>
 ```
 
-- Do not raise a problem someone already raised.
+- Do not raise a problem someone already raised. When a person raised it, keep their GitHub login for step 5 and their comment's ID for step 6. A thread comment's ID is its `databaseId`. A conversation comment's ID is the number after `#issuecomment-` in its `url`. When a bot raised it (its login ends in `[bot]`), keep nothing: the review does not mention it.
 - Do not raise again a point that was answered with a good reason or resolved, unless the code still shows the problem. Then name that thread.
 - A decision agreed in a thread changes the spec. Review against the decision, not the older ticket text.
 
@@ -143,11 +143,13 @@ Write a comment for each finding at its line in the diff. A finding with no line
 
 - No praise, no thanks, no "LGTM".
 
-Write the main comment. With Blocking findings, open with "Requesting changes for …" and list each one in a line, with its `file:line` when it has one. Then one line on the rest, e.g. "The other comments are worth fixing but won't break anything." Without Blocking findings, give the count of comments and the most important one. With no findings, say the change matches the spec and you found no problems. Put bugs found outside the diff last, after the findings for this pull request, e.g. "Not part of this change: the same retry bug is in `payments/sync.ts:40`. It's a one-line fix. Include it here, or leave it for a follow-up?"
+Write the main comment. With Blocking findings, open with "Requesting changes for …" and list each one in a line, with its `file:line` when it has one. Then one line on the rest, e.g. "The other comments are worth fixing but won't break anything." Without Blocking findings, give the count of comments and the most important one. With no findings, say the change matches the spec and you found no problems. If a person already raised some of your findings, say so in one line, e.g. "Some of these were already raised by @alice: the empty-cart crash and the retry limit." Put bugs found outside the diff last, after the findings for this pull request, e.g. "Not part of this change: the same retry bug is in `payments/sync.ts:40`. It's a one-line fix. Include it here, or leave it for a follow-up?"
 
-Run the removing-ai-tells skill once on the main comment and all line comments together.
+For each comment a person already raised, write a reply only when you have something to add: more context, another case it breaks, or a different fix. When you only agree, write no reply; step 6 adds a 👍.
 
-Done when every finding is in a comment and every comment has been through removing-ai-tells.
+Run the removing-ai-tells skill once on the main comment, all line comments, and all replies together.
+
+Done when every finding is in a comment or a reply, or is already raised, and every comment and reply has been through removing-ai-tells.
 
 ### 6. Post the review
 
@@ -156,6 +158,8 @@ Pick the verdict:
 - `REQUEST_CHANGES` when any finding is Blocking.
 - `COMMENT` otherwise.
 - Never `APPROVE`.
+
+A Blocking finding that another reviewer already raised does not count when that reviewer's latest review is `CHANGES_REQUESTED`.
 
 GitHub does not allow `REQUEST_CHANGES` on your own pull request. If `author` from step 1 is the user (`gh api user -q .login`), post `COMMENT`, and keep the blocking wording in the comments.
 
@@ -185,4 +189,14 @@ gh api repos/<owner>/<repo>/pulls/<number>/reviews --input <file>
 
 If GitHub rejects a comment because its line is not in the diff, move that finding to the main comment and post again.
 
-Done when the review is posted. Give the user its URL, the verdict, the number of Blocking and Should fix comments, and the generated files you skipped.
+Then, for each comment ID kept in step 3, add a 👍 and post the reply from step 5, if any:
+
+```sh
+# thread comment
+gh api repos/<owner>/<repo>/pulls/comments/<id>/reactions -f content=+1
+gh api repos/<owner>/<repo>/pulls/<number>/comments/<id>/replies -f body=<reply>
+# conversation comment: it has no thread, so its reply goes in the main comment
+gh api repos/<owner>/<repo>/issues/comments/<id>/reactions -f content=+1
+```
+
+Done when the review, the 👍 reactions, and the replies are posted. Give the user its URL, the verdict, the number of Blocking and Should fix comments, and the generated files you skipped.
