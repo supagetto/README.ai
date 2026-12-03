@@ -70,14 +70,15 @@ main() {
   fi
 
   local -r HANDOFF_PATH="$(<"${MARKER_PATH}")"
-  local -r AGE_SECONDS="$(($(date +%s) - $(stat -c %Y "${MARKER_PATH}")))"
+  local -r AGE_SECONDS="$(($(date +%s) - $(stat -f %m "${MARKER_PATH}" 2>/dev/null || stat -c %Y "${MARKER_PATH}")))"
   rm -f "${MARKER_PATH}"
 
   if ((AGE_SECONDS > MAX_AGE_SECONDS)) || [[ ! -f "${HANDOFF_PATH}" ]]; then
     exit 0
   fi
 
-  setsid "${BASH_SOURCE[0]}" --send "${HANDOFF_PATH}" </dev/null >/dev/null 2>&1 &
+  nohup "${BASH_SOURCE[0]}" --send "${HANDOFF_PATH}" </dev/null >/dev/null 2>&1 &
+  disown
   exit 0
 }
 
