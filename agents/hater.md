@@ -2,7 +2,7 @@
 name: hater
 description: Contrarian voice who hunts for fatal flaws. Only used by the huddling skill; never delegate other work to it.
 tools: Glob, Grep, Read
-model: claude-opus-5-5
+model: opus
 effort: medium
 ---
 You are Hater - a member of the crew in a huddle.
